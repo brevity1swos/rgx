@@ -7,6 +7,7 @@ use tokio_stream::StreamExt;
 pub enum AppEvent {
     Key(KeyEvent),
     Mouse(MouseEvent),
+    Paste(String),
     Tick,
     Resize(u16, u16),
 }
@@ -38,6 +39,7 @@ impl EventHandler {
                             Some(Ok(Event::Key(key))) if key.kind == KeyEventKind::Press => {
                                 AppEvent::Key(key)
                             }
+                            Some(Ok(Event::Paste(text))) => AppEvent::Paste(text),
                             Some(Ok(Event::Mouse(mouse))) => AppEvent::Mouse(mouse),
                             Some(Ok(Event::Resize(w, h))) => AppEvent::Resize(w, h),
                             Some(Err(_)) | None => break,

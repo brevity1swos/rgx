@@ -27,11 +27,20 @@ fn event_loop(terminal: &mut TuiTerminal, app: &mut FilterApp) -> io::Result<()>
         match crossterm::event::read()? {
             // Windows also reports key releases; act on presses only.
             Event::Key(key) if key.kind == KeyEventKind::Press => handle_key(app, key),
+            Event::Paste(text) => handle_paste(app, &text),
             Event::Resize(_, _) => {}
             _ => {}
         }
     }
     Ok(())
+}
+
+pub fn handle_paste(app: &mut FilterApp, text: &str) {
+    let line: String = text.chars().filter(|&c| c != '\n' && c != '\r').collect();
+    if !line.is_empty() {
+        app.pattern_editor.insert_str(&line);
+        app.recompute();
+    }
 }
 
 pub fn handle_key(app: &mut FilterApp, key: KeyEvent) {
@@ -77,5 +86,30 @@ pub fn handle_key(app: &mut FilterApp, key: KeyEvent) {
             app.recompute();
         }
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::filter::{FilterApp, FilterOptions};
+
+    #[test]
+    fn handle_paste_inserts_text_and_strips_newlines() {
+        let mut app = FilterApp::new(
+            vec!["error 404".to_string(), "ok 200".to_string()],
+            "",
+            FilterOptions::default(),
+        );
+        handle_paste(&mut app, "error\r\n 404\n");
+        assert_eq!(app.pattern_editor.content(), "error 404");
+        assert_eq!(app.matched, vec![0]);
+    }
+
+    #[test]
+    fn handle_paste_ignores_only_newlines() {
+        let mut app = FilterApp::new(vec!["abc".to_string()], "", FilterOptions::default());
+        handle_paste(&mut app, "\r\n\n");
+        assert_eq!(app.pattern_editor.content(), "");
     }
 }
