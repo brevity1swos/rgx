@@ -9,7 +9,9 @@ use std::io::{self, IsTerminal, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Once;
 
-use crossterm::event::{DisableMouseCapture, EnableMouseCapture};
+use crossterm::event::{
+    DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture,
+};
 use crossterm::execute;
 use crossterm::terminal::{
     disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen,
@@ -41,6 +43,7 @@ fn restore() {
     let _ = execute!(
         out,
         LeaveAlternateScreen,
+        DisableBracketedPaste,
         DisableMouseCapture,
         crossterm::cursor::Show
     );
@@ -65,9 +68,14 @@ impl TerminalGuard {
         ACTIVE.store(true, Ordering::SeqCst);
         let mut out = ui_writer();
         let setup = if mouse_capture {
-            execute!(out, EnterAlternateScreen, EnableMouseCapture)
+            execute!(
+                out,
+                EnterAlternateScreen,
+                EnableMouseCapture,
+                EnableBracketedPaste
+            )
         } else {
-            execute!(out, EnterAlternateScreen)
+            execute!(out, EnterAlternateScreen, EnableBracketedPaste)
         };
         if let Err(e) = setup {
             restore();

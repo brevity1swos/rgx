@@ -1391,4 +1391,40 @@ mod redos_tests {
         let msg = app.status.text.clone().unwrap_or_default();
         assert!(msg.contains("safe"), "got: {msg}");
     }
+
+    #[cfg(test)]
+    mod paste_tests {
+        use super::*;
+
+        #[test]
+        fn paste_text_preserves_newlines_in_test_panel() {
+            let mut app = App::new(EngineKind::RustRegex, EngineFlags::default());
+            app.set_pattern(r"\d+");
+            app.focused_panel = App::PANEL_TEST;
+
+            app.paste_text("line 1\nline 2\nline 3");
+
+            assert_eq!(app.test_editor.content(), "line 1\nline 2\nline 3");
+            assert_eq!(app.matches.len(), 3);
+        }
+
+        #[test]
+        fn paste_text_strips_newlines_in_regex_and_replace_panels() {
+            let mut app = App::new(EngineKind::RustRegex, EngineFlags::default());
+            app.set_test_string("foobar");
+
+            app.focused_panel = App::PANEL_REGEX;
+            app.paste_text("foo\r\nbar\n");
+            assert_eq!(app.regex_editor.content(), "foobar");
+            assert_eq!(app.matches.len(), 1);
+
+            app.focused_panel = App::PANEL_REPLACE;
+            app.paste_text("baz\r\nqux\n");
+            assert_eq!(app.replace_editor.content(), "bazqux");
+            assert_eq!(
+                app.replace_result.as_ref().map(|r| r.output.as_str()),
+                Some("bazqux")
+            );
+        }
+    }
 }
