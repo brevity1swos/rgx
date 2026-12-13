@@ -45,6 +45,8 @@ pub struct DebugSession {
     pub show_heatmap: bool,
     pub pattern: String,
     pub subject: String,
+    /// Subject offset the trace was started from (the selected match's start).
+    pub start_offset: usize,
 }
 
 // pcre2-sys blocklists callout types/functions from its generated bindings,

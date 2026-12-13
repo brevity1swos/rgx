@@ -843,16 +843,19 @@ impl App {
             self.recompute();
         }
 
-        // Restore cached session if pattern and subject haven't changed,
-        // preserving the user's step position and heatmap toggle.
+        let start_offset = self.selected_match_start();
+
+        // Restore cached session if pattern, subject and start match haven't
+        // changed, preserving the user's step position and heatmap toggle.
         if let Some(ref cached) = self.debug_cache {
-            if cached.pattern == pattern && cached.subject == subject {
+            if cached.pattern == pattern
+                && cached.subject == subject
+                && cached.start_offset == start_offset
+            {
                 self.debug_session = self.debug_cache.take();
                 return;
             }
         }
-
-        let start_offset = self.selected_match_start();
 
         match pcre2_debug::debug_match(&pattern, &subject, &self.flags, max_steps, start_offset) {
             Ok(trace) => {
@@ -862,6 +865,7 @@ impl App {
                     show_heatmap: false,
                     pattern,
                     subject,
+                    start_offset,
                 });
             }
             Err(e) => {
