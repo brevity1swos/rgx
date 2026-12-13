@@ -37,7 +37,7 @@ cargo install rgx-cli                                         # crates.io
 brew install brevity1swos/tap/rgx                             # Homebrew
 yay -S rgx-cli                                                # AUR
 curl --proto '=https' --tlsv1.2 -LsSf \
-  https://github.com/brevity1swos/rgx/releases/latest/download/rgx-installer.sh | sh
+  https://github.com/brevity1swos/rgx/releases/latest/download/rgx-cli-installer.sh | sh
 ```
 
 Prebuilt binaries are also on [GitHub Releases](https://github.com/brevity1swos/rgx/releases/latest).

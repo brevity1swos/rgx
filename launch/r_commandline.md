@@ -14,7 +14,7 @@ I built **rgx** for testing and debugging regex patterns without leaving the ter
 ```
 cargo install rgx-cli
 brew install brevity1swos/tap/rgx
-curl --proto '=https' --tlsv1.2 -LsSf https://github.com/brevity1swos/rgx/releases/latest/download/rgx-installer.sh | sh
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/brevity1swos/rgx/releases/latest/download/rgx-cli-installer.sh | sh
 ```
 
 ### What it does
