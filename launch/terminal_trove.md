@@ -68,7 +68,7 @@ brew install brevity1swos/tap/rgx
 
 **Shell installer:**
 ```
-curl --proto '=https' --tlsv1.2 -LsSf https://github.com/brevity1swos/rgx/releases/latest/download/rgx-installer.sh | sh
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/brevity1swos/rgx/releases/latest/download/rgx-cli-installer.sh | sh
 ```
 
 **Prebuilt binaries:**
