@@ -713,3 +713,40 @@ fn debugger_scrolls_long_subject_to_current_step() {
         lines[title + 1]
     );
 }
+
+#[cfg(feature = "pcre2-engine")]
+#[test]
+fn debugger_reopens_from_newly_selected_match() {
+    let mut app = App::new(EngineKind::Pcre2, EngineFlags::default());
+    app.set_pattern(r"\d+");
+    app.set_test_string("foo 123 bar 456");
+    app.start_debug(100_000);
+    app.close_debug();
+
+    app.selection.match_index = 1;
+    let second_start = app.matches[1].start;
+    app.start_debug(100_000);
+
+    let session = app.debug_session.as_ref().expect("debug session");
+    assert!(
+        session.trace.steps[0].subject_offset >= second_start,
+        "trace starts at {}, expected at or after {second_start}",
+        session.trace.steps[0].subject_offset
+    );
+}
+
+#[cfg(feature = "pcre2-engine")]
+#[test]
+fn debugger_reopen_on_same_match_keeps_step() {
+    let mut app = App::new(EngineKind::Pcre2, EngineFlags::default());
+    app.set_pattern(r"\d+");
+    app.set_test_string("foo 123 bar 456");
+    app.start_debug(100_000);
+    app.debug_step_forward();
+    app.debug_step_forward();
+    let step = app.debug_session.as_ref().unwrap().step;
+    app.close_debug();
+
+    app.start_debug(100_000);
+    assert_eq!(app.debug_session.as_ref().unwrap().step, step);
+}
