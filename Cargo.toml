@@ -90,3 +90,7 @@ install-updater = false
 tap = "brevity1swos/homebrew-tap"
 # Allow custom CI workflow (we use release-plz for releases, not cargo-dist)
 allow-dirty = ["ci"]
+
+# GitHub no longer supports the macos-14 runner that dist picks by default
+[workspace.metadata.dist.github-custom-runners]
+aarch64-apple-darwin = "macos-15"
