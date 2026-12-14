@@ -1,7 +1,7 @@
 use ratatui::{
     buffer::Buffer,
     layout::Rect,
-    style::{Modifier, Style},
+    style::{Color, Modifier, Style},
     text::{Line, Span},
     widgets::{Block, BorderType, Borders, Paragraph, Widget},
 };
@@ -170,49 +170,8 @@ fn build_highlighted_spans<'a>(text: &'a str, matches: &[engine::Match]) -> Vec<
             ));
         }
 
-        if m.captures.is_empty() {
-            spans.push(Span::styled(
-                &text[m.start..m.end],
-                Style::default()
-                    .fg(theme::TEXT)
-                    .bg(bg)
-                    .add_modifier(Modifier::BOLD),
-            ));
-        } else {
-            // Render with capture group colors
-            let mut inner_pos = m.start;
-            for cap in &m.captures {
-                if cap.start > inner_pos {
-                    spans.push(Span::styled(
-                        &text[inner_pos..cap.start],
-                        Style::default()
-                            .fg(theme::TEXT)
-                            .bg(bg)
-                            .add_modifier(Modifier::BOLD),
-                    ));
-                }
-                let color = theme::capture_color(cap.index.saturating_sub(1));
-                spans.push(Span::styled(
-                    &text[cap.start..cap.end],
-                    Style::default()
-                        .fg(theme::BASE)
-                        .bg(color)
-                        .add_modifier(Modifier::BOLD),
-                ));
-                inner_pos = cap.end;
-            }
-            if inner_pos < m.end {
-                spans.push(Span::styled(
-                    &text[inner_pos..m.end],
-                    Style::default()
-                        .fg(theme::TEXT)
-                        .bg(bg)
-                        .add_modifier(Modifier::BOLD),
-                ));
-            }
-        }
-
-        pos = m.end;
+        push_match_spans(&mut spans, text, m, bg);
+        pos = pos.max(m.end);
     }
 
     if pos < text.len() {
@@ -220,4 +179,159 @@ fn build_highlighted_spans<'a>(text: &'a str, matches: &[engine::Match]) -> Vec<
     }
 
     spans
+}
+
+/// Pushes the spans for one match. Captures may nest (`((a)b)`) or reach
+/// outside the match (a group inside a lookaround), so each capture is
+/// clipped to the match and every byte range is colored by the innermost
+/// capture covering it: the shortest one, then the highest group index.
+fn push_match_spans<'a>(spans: &mut Vec<Span<'a>>, text: &'a str, m: &engine::Match, bg: Color) {
+    let match_style = Style::default()
+        .fg(theme::TEXT)
+        .bg(bg)
+        .add_modifier(Modifier::BOLD);
+
+    let caps: Vec<(usize, usize, usize)> = m
+        .captures
+        .iter()
+        .map(|c| (c.start.max(m.start), c.end.min(m.end), c.index))
+        .filter(|&(s, e, _)| s < e)
+        .collect();
+
+    let mut bounds: Vec<usize> = vec![m.start, m.end];
+    bounds.extend(caps.iter().flat_map(|&(s, e, _)| [s, e]));
+    bounds.sort_unstable();
+    bounds.dedup();
+
+    let mut run_start = m.start;
+    let mut run_owner: Option<usize> = None;
+    for seg in bounds.windows(2) {
+        let (a, b) = (seg[0], seg[1]);
+        let owner = caps
+            .iter()
+            .filter(|&&(s, e, _)| s <= a && b <= e)
+            .min_by_key(|&&(s, e, idx)| (e - s, std::cmp::Reverse(idx)))
+            .map(|&(_, _, idx)| idx);
+        if owner != run_owner && a > run_start {
+            spans.push(Span::styled(
+                &text[run_start..a],
+                capture_style(run_owner, match_style),
+            ));
+            run_start = a;
+        }
+        run_owner = owner;
+    }
+    if m.end > run_start {
+        spans.push(Span::styled(
+            &text[run_start..m.end],
+            capture_style(run_owner, match_style),
+        ));
+    }
+}
+
+fn capture_style(owner: Option<usize>, match_style: Style) -> Style {
+    match owner {
+        Some(index) => Style::default()
+            .fg(theme::BASE)
+            .bg(theme::capture_color(index.saturating_sub(1)))
+            .add_modifier(Modifier::BOLD),
+        None => match_style,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::engine::{CaptureGroup, Match};
+
+    fn cap(index: usize, text: &str, start: usize, end: usize) -> CaptureGroup {
+        CaptureGroup {
+            index,
+            name: None,
+            text: text[start..end].to_string(),
+            start,
+            end,
+        }
+    }
+
+    fn rendered(spans: &[Span]) -> String {
+        spans.iter().map(|s| s.content.as_ref()).collect()
+    }
+
+    fn bg_at(spans: &[Span], byte: usize) -> Option<ratatui::style::Color> {
+        let mut pos = 0;
+        for s in spans {
+            let len = s.content.len();
+            if byte < pos + len {
+                return s.style.bg;
+            }
+            pos += len;
+        }
+        None
+    }
+
+    #[test]
+    fn nested_captures_do_not_duplicate_text() {
+        // ((a)b) on "abX": group 1 = [0,2), group 2 = [0,1)
+        let text = "abX";
+        let m = Match {
+            text: "ab".into(),
+            start: 0,
+            end: 2,
+            captures: vec![cap(1, text, 0, 2), cap(2, text, 0, 1)],
+        };
+        let spans = build_highlighted_spans(text, &[m]);
+        assert_eq!(rendered(&spans), text);
+        // innermost group wins where groups overlap
+        assert_eq!(bg_at(&spans, 0), Some(theme::capture_color(1)));
+        assert_eq!(bg_at(&spans, 1), Some(theme::capture_color(0)));
+        assert_eq!(bg_at(&spans, 2), None);
+    }
+
+    #[test]
+    fn capture_outside_match_is_clipped() {
+        // a(?=(b)) on "abX": match = [0,1), group 1 = [1,2) lies in the lookahead
+        let text = "abX";
+        let m = Match {
+            text: "a".into(),
+            start: 0,
+            end: 1,
+            captures: vec![cap(1, text, 1, 2)],
+        };
+        let spans = build_highlighted_spans(text, &[m]);
+        assert_eq!(rendered(&spans), text);
+        assert_eq!(bg_at(&spans, 0), Some(theme::match_bg(0)));
+        assert_eq!(bg_at(&spans, 1), None);
+    }
+
+    #[test]
+    fn sequential_captures_keep_gaps_highlighted() {
+        // (\w)-(\w) on "a-b!": gap '-' keeps the match background
+        let text = "a-b!";
+        let m = Match {
+            text: "a-b".into(),
+            start: 0,
+            end: 3,
+            captures: vec![cap(1, text, 0, 1), cap(2, text, 2, 3)],
+        };
+        let spans = build_highlighted_spans(text, &[m]);
+        assert_eq!(rendered(&spans), text);
+        assert_eq!(bg_at(&spans, 0), Some(theme::capture_color(0)));
+        assert_eq!(bg_at(&spans, 1), Some(theme::match_bg(0)));
+        assert_eq!(bg_at(&spans, 2), Some(theme::capture_color(1)));
+        assert_eq!(bg_at(&spans, 3), None);
+    }
+
+    #[test]
+    fn multibyte_text_round_trips() {
+        let text = "héllo wörld";
+        let m = Match {
+            text: "héllo".into(),
+            start: 0,
+            end: 6,
+            captures: vec![cap(1, text, 0, 6), cap(2, text, 1, 3)],
+        };
+        let spans = build_highlighted_spans(text, &[m]);
+        assert_eq!(rendered(&spans), text);
+    }
 }
