@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.14.5] - 2026-12-15
+
+### Bug Fixes
+
+- *(ui)* Stop duplicating text for nested or lookaround captures
+- *(deps)* Bump serde_json to 1.0.157 for rustsec advisories
+
+### Documentation
+
+- Point the shell installer link at rgx-cli-installer.sh
+
+### Ci
+
+- *(dist)* Build aarch64-apple-darwin on the macos-15 runner
+
+
 ## [0.14.4] - 2026-12-13
 
 ### Bug Fixes
