@@ -393,6 +393,20 @@ async fn run() -> anyhow::Result<ExitCode> {
                     _ => {}
                 }
             }
+            AppEvent::Paste(text) => {
+                let normalized = text.replace("\r\n", "\n").replace('\r', "\n");
+                if let Some(overlay) = app.overlay.grex.as_mut() {
+                    overlay.editor.insert_str(&normalized);
+                    overlay.debounce_deadline =
+                        Some(std::time::Instant::now() + Duration::from_millis(150));
+                } else if !app.overlay.help
+                    && !app.overlay.recipes
+                    && !app.overlay.benchmark
+                    && !app.overlay.codegen
+                {
+                    app.paste_text(&normalized);
+                }
+            }
             AppEvent::Tick => {
                 app.status.tick();
                 app.maybe_run_grex_generation();
