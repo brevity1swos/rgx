@@ -394,11 +394,19 @@ async fn run() -> anyhow::Result<ExitCode> {
                 }
             }
             AppEvent::Paste(text) => {
+                // The debugger overlay swallows key presses; a paste must not
+                // edit the pattern or test string hidden behind its trace.
+                #[cfg(feature = "pcre2-engine")]
+                if app.debug_session.is_some() {
+                    continue;
+                }
                 let normalized = text.replace("\r\n", "\n").replace('\r', "\n");
                 if let Some(overlay) = app.overlay.grex.as_mut() {
                     overlay.editor.insert_str(&normalized);
-                    overlay.debounce_deadline =
-                        Some(std::time::Instant::now() + Duration::from_millis(150));
+                    overlay.debounce_deadline = Some(
+                        std::time::Instant::now()
+                            + Duration::from_millis(rgx::app::GREX_DEBOUNCE_MS),
+                    );
                 } else if !app.overlay.help
                     && !app.overlay.recipes
                     && !app.overlay.benchmark

@@ -68,19 +68,17 @@ impl TerminalGuard {
         ACTIVE.store(true, Ordering::SeqCst);
         let mut out = ui_writer();
         let setup = if mouse_capture {
-            execute!(
-                out,
-                EnterAlternateScreen,
-                EnableMouseCapture,
-                EnableBracketedPaste
-            )
+            execute!(out, EnterAlternateScreen, EnableMouseCapture)
         } else {
-            execute!(out, EnterAlternateScreen, EnableBracketedPaste)
+            execute!(out, EnterAlternateScreen)
         };
         if let Err(e) = setup {
             restore();
             return Err(e);
         }
+        // Best effort: the legacy Windows console rejects bracketed paste, and
+        // the TUI still works without it (pastes arrive as key presses).
+        let _ = execute!(out, EnableBracketedPaste);
         let terminal = match Terminal::new(CrosstermBackend::new(out)) {
             Ok(t) => t,
             Err(e) => {
