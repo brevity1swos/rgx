@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.14.6] - 2026-12-21
+
+### Features
+
+- Enable bracketed paste mode in TUI ([#95](https://github.com/brevity1swos/rgx/pull/95))
+
+
 ## [0.14.5] - 2026-12-15
 
 ### Bug Fixes
