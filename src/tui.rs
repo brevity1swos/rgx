@@ -9,7 +9,9 @@ use std::io::{self, IsTerminal, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Once;
 
-use crossterm::event::{DisableMouseCapture, EnableMouseCapture};
+use crossterm::event::{
+    DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture,
+};
 use crossterm::execute;
 use crossterm::terminal::{
     disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen,
@@ -41,6 +43,7 @@ fn restore() {
     let _ = execute!(
         out,
         LeaveAlternateScreen,
+        DisableBracketedPaste,
         DisableMouseCapture,
         crossterm::cursor::Show
     );
@@ -73,6 +76,9 @@ impl TerminalGuard {
             restore();
             return Err(e);
         }
+        // Best effort: the legacy Windows console rejects bracketed paste, and
+        // the TUI still works without it (pastes arrive as key presses).
+        let _ = execute!(out, EnableBracketedPaste);
         let terminal = match Terminal::new(CrosstermBackend::new(out)) {
             Ok(t) => t,
             Err(e) => {
