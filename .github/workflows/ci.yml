@@ -18,6 +18,12 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         toolchain: [stable, beta]
+        # GitHub's macOS arm64 runners are often short on capacity, and a job
+        # that waits too long is cancelled before it starts. One macOS job per
+        # run halves that exposure; beta is still covered on Linux and Windows.
+        exclude:
+          - os: macos-latest
+            toolchain: beta
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
