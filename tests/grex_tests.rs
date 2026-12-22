@@ -87,6 +87,52 @@ fn grex_overlay_renders_populated_state() {
     assert!(!rendered.contains("(none yet)"), "empty placeholder leaked");
 }
 
+fn render_flag_row(options: GrexOptions) -> String {
+    let mut terminal = new_test_terminal();
+    let state = GrexOverlayState {
+        options,
+        ..GrexOverlayState::default()
+    };
+    terminal
+        .draw(|frame| {
+            let area = frame.area();
+            ui::grex_overlay::render(frame, area, &state);
+        })
+        .unwrap();
+    let buffer = terminal.backend().buffer().clone();
+    (0..buffer.area.height)
+        .map(|y| {
+            (0..buffer.area.width)
+                .map(|x| buffer[(x, y)].symbol())
+                .collect::<String>()
+        })
+        .find(|line| line.contains("Flags:"))
+        .expect("flag row missing")
+}
+
+#[test]
+fn grex_overlay_flag_markers_reflect_options() {
+    let off = render_flag_row(GrexOptions {
+        digit: false,
+        anchors: false,
+        case_insensitive: false,
+    });
+    for label in ["[D]igit ○", "[A]nchors ○", "[C]ase-insensitive ○"] {
+        assert!(off.contains(label), "expected {label:?} in {off:?}");
+    }
+    assert!(!off.contains('●'), "an off flag drew as on: {off:?}");
+
+    let on = render_flag_row(GrexOptions {
+        digit: true,
+        anchors: true,
+        case_insensitive: true,
+    });
+    for label in ["[D]igit ●", "[A]nchors ●", "[C]ase-insensitive ●"] {
+        assert!(on.contains(label), "expected {label:?} in {on:?}");
+    }
+    assert!(!on.contains('○'), "an on flag drew as off: {on:?}");
+}
+
 const fn press(key: KeyCode, mods: KeyModifiers) -> KeyEvent {
     KeyEvent::new(key, mods)
 }
